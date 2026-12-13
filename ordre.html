@@ -218,6 +218,7 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "playlist_ordre_clean_v1";
     let data = [];
     let nextId = 1;
 
@@ -252,9 +253,35 @@
       el.className = "msg";
     }
 
-    function initData() {
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ data, nextId }));
+      } catch (e) {}
+    }
+
+    function loadData() {
       data = [];
       nextId = 1;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.data)) {
+          data = parsed.data;
+          nextId = Number.isFinite(parsed.nextId) && parsed.nextId > 0 ? parsed.nextId : 1;
+        }
+      } catch (e) {
+        data = [];
+        nextId = 1;
+      }
+    }
+
+    function clearSavedData() {
+      data = [];
+      nextId = 1;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
     }
 
     // 1) Priorité aux YouTubeurs qui ont le plus de vidéos restantes
@@ -324,6 +351,7 @@
 
       creatorEl.value = "";
       durationEl.value = "";
+      saveData();
       renderAll();
 
       const ordered = getOrderedVideos();
@@ -337,6 +365,7 @@
         g.videos = g.videos.filter(v => v.id !== vidId);
       }
       data = data.filter(g => g.videos.length > 0);
+      saveData();
       renderAll();
     }
 
@@ -438,12 +467,12 @@
       document.getElementById("creatorInput").value = "";
       document.getElementById("durationInput").value = "";
       clearMsg();
-      initData();
+      clearSavedData();
       renderAll();
       showMsg("Tout a été remis à zéro.", "ok");
     });
 
-    initData();
+    loadData();
     renderAll();
   </script>
 </body>

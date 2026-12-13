@@ -37,7 +37,7 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-    input, select, button {
+    input, button {
       background: #232834;
       color: #f3f4f6;
       border: 1px solid #353b4a;
@@ -192,17 +192,13 @@
 <body>
   <div class="wrap">
     <h1>Playlist « À regarder » → « Ordre »</h1>
-    <p class="sub">Ajoute une vidéo ou clique sur « Vu » pour mettre l'ordre à jour.</p>
+    <p class="sub">Trié par nombre de vidéos par YouTubeur, puis vidéo la plus courte parmi les vidéos en tête à chaque tour.</p>
 
     <div class="box">
       <div class="controls">
         <input id="creatorInput" list="creatorList" placeholder="YouTubeur (ex: Clara lle)" />
         <datalist id="creatorList"></datalist>
         <input id="durationInput" placeholder="Durée (ex: 24:30 ou 24,30)" />
-        <select id="modeSelect">
-          <option value="queue">Ordre d'ajout par YouTubeur</option>
-          <option value="shortest">Plus courte vidéo d'abord</option>
-        </select>
         <button id="addBtn" type="button">+ Ajouter</button>
         <button id="resetBtn" type="button" class="secondary">Réinitialiser</button>
       </div>
@@ -261,34 +257,41 @@
       nextId = 1;
     }
 
+    // 1) Priorité aux YouTubeurs qui ont le plus de vidéos restantes
+    // 2) Parmi la première vidéo de chacun à ce tour, on prend la plus courte
     function getOrderedVideos() {
-      const mode = document.getElementById("modeSelect").value;
-      const groups = data
+      const queues = data
         .filter(g => g.videos.length > 0)
         .map(g => ({
           creator: g.creator,
           orderIndex: g.orderIndex,
-          queue: mode === "shortest"
-            ? [...g.videos].sort((a, b) => a.sec - b.sec)
-            : [...g.videos]
+          queue: [...g.videos]
         }));
 
       const ordered = [];
-      while (groups.some(g => g.queue.length > 0)) {
-        const active = groups.filter(g => g.queue.length > 0);
-        active.sort((a, b) => {
-          if (b.queue.length !== a.queue.length) return b.queue.length - a.queue.length;
-          if (a.queue[0].sec !== b.queue[0].sec) return a.queue[0].sec - b.queue[0].sec;
-          return a.orderIndex - b.orderIndex;
+      while (queues.some(q => q.queue.length > 0)) {
+        const candidates = queues
+          .filter(q => q.queue.length > 0)
+          .map(q => ({
+            group: q,
+            video: q.queue[0],
+            remaining: q.queue.length
+          }));
+
+        candidates.sort((a, b) => {
+          if (b.remaining !== a.remaining) return b.remaining - a.remaining;
+          if (a.video.sec !== b.video.sec) return a.video.sec - b.video.sec;
+          return a.group.orderIndex - b.group.orderIndex;
         });
-        const chosen = active[0];
-        const remaining = chosen.queue.length;
-        const vid = chosen.queue.shift();
+
+        const best = candidates[0];
+        best.group.queue.shift();
+
         ordered.push({
-          id: vid.id,
-          creator: chosen.creator,
-          label: vid.label,
-          remaining: remaining
+          id: best.video.id,
+          creator: best.group.creator,
+          label: best.video.label,
+          remaining: best.remaining
         });
       }
       return ordered;
@@ -412,7 +415,7 @@
           const strong = document.createElement("strong");
           strong.textContent = `${v.creator} — ${v.label}`;
           const small = document.createElement("small");
-          small.textContent = `${v.remaining} en attente à ce tour`;
+          small.textContent = `${v.remaining} vidéo${v.remaining > 1 ? "s" : ""} chez ce YouTubeur à ce tour`;
           meta.appendChild(strong);
           meta.appendChild(small);
 
@@ -439,7 +442,6 @@
       renderAll();
       showMsg("Tout a été remis à zéro.", "ok");
     });
-    document.getElementById("modeSelect").addEventListener("change", renderAll);
 
     initData();
     renderAll();

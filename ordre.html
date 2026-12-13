@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestionnaire de Playlist YouTube — Ordre</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ff3b30;
+      --accent-soft: rgba(255, 59, 48, 0.15);
+      --green: #34c759;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin: 0 0 6px; }
+    p.subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+
+    .controls {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    input, select, button {
+      background: #222630; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-size: 0.95rem;
+    }
+    input { flex: 1; min-width: 160px; }
+    button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: #2c313d; }
+
+    .alert {
+      background: rgba(52, 199, 89, 0.15); border: 1px solid var(--green); color: #b9f6ca;
+      padding: 12px 16px; border-radius: 10px; margin-bottom: 20px; display: none; font-weight: 500;
+    }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .panel h2 { font-size: 1.15rem; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 999px; font-size: 0.85rem; }
+
+    .creator-group { border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .creator-group:last-child { border-bottom: none; }
+    .creator-header { font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .video-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: #232732; border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 8px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip button {
+      background: none; color: var(--muted); padding: 0 2px; font-size: 0.9rem; line-height: 1;
+    }
+    .chip button:hover { color: var(--accent); }
+
+    ol.order-list { list-style: none; padding: 0; margin: 0; }
+    ol.order-list li {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-bottom: 1px solid var(--border); gap: 10px;
+    }
+    ol.order-list li:last-child { border-bottom: none; }
+    ol.order-list li.highlight { background: rgba(52, 199, 89, 0.14); border-radius: 8px; }
+    .rank {
+      width: 28px; height: 28px; border-radius: 50%; background: #262b36;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+    }
+    .rank.top { background: var(--accent); color: white; }
+    .info { flex: 1; }
+    .info strong { display: block; font-size: 0.95rem; }
+    .info small { color: var(--muted); font-size: 0.8rem; }
+    .watch-btn {
+      background: #262b36; color: var(--text); font-size: 0.8rem; padding: 6px 10px; border-radius: 6px;
+    }
+    .watch-btn:hover { background: var(--green); color: #000; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gestionnaire automatique « À regarder » → « Ordre »</h1>
+    <p class="subtitle">Ajoutez une nouvelle vidéo ou marquez une vidéo comme regardée : l'ordre se recalcule instantanément.</p>
+
+    <div class="controls">
+      <input type="text" id="creatorInput" list="creatorsDatalist" placeholder="Nom du YouTubeur (ex: Clara lle)" />
+      <datalist id="creatorsDatalist"></datalist>
+      <input type="text" id="durationInput" placeholder="Durée (ex: 24,30 ou 1,05,12)" />
+      <select id="modeSelect">
+        <option value="queue">Garder l'ordre d'arrivée du YouTubeur (1re de sa liste)</option>
+        <option value="shortest">Toujours prendre sa vidéo la plus courte</option>
+      </select>
+      <button onclick="addVideo()">+ Ajouter la vidéo</button>
+      <button class="secondary" onclick="resetDefault()">Réinitialiser</button>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>Playlist « À regarder » <span class="badge" id="countLeft">0</span></h2>
+        <div id="toWatchContainer"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Playlist « Ordre » <span class="badge" id="countOrder">0</span></h2>
+        <ol class="order-list" id="orderContainer"></ol>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_DATA = [
+      { creator: "Clara lle", durations: ["28:53", "42:44", "53:30"] },
+      { creator: "Tamburini’s", durations: ["37:49", "58:28", "55:10"] },
+      { creator: "Tanguy et Noémie vlog", durations: ["42:29", "31:32", "51:12"] },
+      { creator: "Lolanannas", durations: ["51:05", "58:45", "1:01:44"] },
+      { creator: "Emma grst", durations: ["12:13", "07:39"] },
+      { creator: "Marine LB", durations: ["25:55", "28:48"] },
+      { creator: "Juste Zoé", durations: ["30:24", "27:45"] },
+      { creator: "Garance trl", durations: ["32:29", "49:47"] },
+      { creator: "L’atelier de Roxane", durations: ["32:39", "25:01"] },
+      { creator: "nycyla", durations: ["1:27:23", "1:06:38"] },
+      { creator: "Aurélie et Morgan malau", durations: ["18:35"] },
+      { creator: "Laura Malau", durations: ["35:25"] }
+    ];
+
+    let state = [];
+    let lastAddedId = null;
+
+    function parseSeconds(str) {
+      const clean = str.trim().replace(/,/g, ":");
+      const parts = clean.split(":").map(Number);
+      if (parts.some(isNaN)) return null;
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      return null;
+    }
+
+    function formatDuration(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const pad = n => String(n).padStart(2, "0");
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function loadInitial() {
+      const saved = localStorage.getItem("yt_order_state_v1");
+      if (saved) {
+        state = JSON.parse(saved);
+      } else {
+        let uid = 1;
+        state = INITIAL_DATA.map((item, idx) => ({
+          creator: item.creator,
+          originalIndex: idx,
+          videos: item.durations.map(d => ({
+            id: "v_" + (uid++),
+            seconds: parseSeconds(d),
+            label: formatDuration(parseSeconds(d))
+          }))
+        }));
+      }
+      render();
+    }
+
+    function saveState() {
+      localStorage.setItem("yt_order_state_v1", JSON.stringify(state));
+    }
+
+    function resetDefault() {
+      localStorage.removeItem("yt_order_state_v1");
+      lastAddedId = null;
+      document.getElementById("alertBox").style.display = "none";
+      loadInitial();
+    }
+
+    function computeOrder() {
+      const mode = document.getElementById("modeSelect").value;
+      const pool = state
+        .filter(c => c.videos.length > 0)
+        .map(c => ({
+          creator: c.creator,
+          originalIndex: c.originalIndex,
+          queue: mode === "shortest"
+            ? [...c.videos].sort((a, b) => a.seconds - b.seconds)
+            : [...c.videos]
+        }));
+
+      const result = [];
+      while (pool.some(c => c.queue.length > 0)) {
+        const active = pool.filter(c => c.queue.length > 0);
+        active.sort((a, b) => {
+          if (b.queue.length !== a.queue.length) return b.queue.length - a.queue.length;
+          if (a.queue[0].seconds !== b.queue[0].seconds) return a.queue[0].seconds - b.queue[0].seconds;
+          return a.originalIndex - b.originalIndex;
+        });
+
+        const chosen = active[0];
+        const remainingBefore = chosen.queue.length;
+        const video = chosen.queue.shift();
+        result.push({
+          ...video,
+          creator: chosen.creator,
+          remainingBefore
+        });
+      }
+      return result;
+    }
+
+    function addVideo() {
+      const creatorRaw = document.getElementById("creatorInput").value.trim();
+      const durationRaw = document.getElementById("durationInput").value.trim();
+      const sec = parseSeconds(durationRaw);
+
+      if (!creatorRaw || sec === null) {
+        alert("Entrez un nom de YouTubeur et une durée valide (ex: 24,30 ou 1,05,12).");
+        return;
+      }
+
+      let group = state.find(c => c.creator.toLowerCase() === creatorRaw.toLowerCase());
+      if (!group) {
+        group = { creator: creatorRaw, originalIndex: state.length, videos: [] };
+        state.push(group);
+      }
+
+      const newId = "v_" + Date.now();
+      group.videos.push({ id: newId, seconds: sec, label: formatDuration(sec) });
+      lastAddedId = newId;
+
+      document.getElementById("creatorInput").value = "";
+      document.getElementById("durationInput").value = "";
+      saveState();
+      render();
+
+      const order = computeOrder();
+      const pos = order.findIndex(v => v.id === newId) + 1;
+      const alertBox = document.getElementById("alertBox");
+      alertBox.textContent = `Nouvelle vidéo de ${group.creator} (${formatDuration(sec)}) ajoutée → elle se place en n° ${pos} dans la playlist « Ordre » !`;
+      alertBox.style.display = "block";
+    }
+
+    function removeVideo(videoId) {
+      for (const group of state) {
+        group.videos = group.videos.filter(v => v.id !== videoId);
+      }
+      state = state.filter(g => g.videos.length > 0);
+      if (lastAddedId === videoId) lastAddedId = null;
+      document.getElementById("alertBox").style.display = "none";
+      saveState();
+      render();
+    }
+
+    function render() {
+      const order = computeOrder();
+      document.getElementById("countLeft").textContent = order.length;
+      document.getElementById("countOrder").textContent = order.length;
+
+      const datalist = document.getElementById("creatorsDatalist");
+      datalist.innerHTML = state.map(c => `<option value="${c.creator}">`).join("");
+
+      const sortedGroups = [...state].sort((a, b) => b.videos.length - a.videos.length || a.originalIndex - b.originalIndex);
+      const toWatchEl = document.getElementById("toWatchContainer");
+      toWatchEl.innerHTML = sortedGroups.map(g => `
+        <div class="creator-group">
+          <div class="creator-header">
+            <span>${g.creator}</span>
+            <small style="color:var(--muted)">${g.videos.length} vidéo${g.videos.length > 1 ? "s" : ""}</small>
+          </div>
+          <div class="video-chips">
+            ${g.videos.map(v => `
+              <span class="chip">
+                ${v.label}
+                <button title="Retirer" onclick="removeVideo('${v.id}')">×</button>
+              </span>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      const orderEl = document.getElementById("orderContainer");
+      orderEl.innerHTML = order.map((v, idx) => `
+        <li class="${v.id === lastAddedId ? "highlight" : ""}">
+          <span class="rank ${idx === 0 ? "top" : ""}">${idx + 1}</span>
+          <div class="info">
+            <strong>${v.creator} — ${v.label}</strong>
+            <small>Avait ${v.remainingBefore} vidéo${v.remainingBefore > 1 ? "s" : ""} en attente à ce tour</small>
+          </div>
+          <button class="watch-btn" onclick="removeVideo('${v.id}')">✓ Vue</button>
+        </li>
+      `).join("");
+    }
+
+    document.getElementById("modeSelect").addEventListener("change", render);
+    loadInitial();
+  </script>
+</body>
+</html>

@@ -143,12 +143,28 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 0;
+      padding: 10px 8px;
       border-top: 1px solid #282d38;
+      border-radius: 8px;
+      transition: background 0.2s ease;
     }
     li.row:first-child {
       border-top: none;
-      padding-top: 0;
+    }
+    li.row.moved {
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.65);
+    }
+    .moved-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.35);
+      color: #bfdbfe;
+      font-size: 0.75rem;
+      font-weight: 600;
+      vertical-align: middle;
     }
     .num {
       width: 26px;
@@ -221,6 +237,7 @@
     const STORAGE_KEY = "playlist_ordre_clean_v1";
     let data = [];
     let nextId = 1;
+    let highlightedIds = new Set();
 
     function parseDuration(raw) {
       if (!raw) return null;
@@ -279,6 +296,7 @@
     function clearSavedData() {
       data = [];
       nextId = 1;
+      highlightedIds = new Set();
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch (e) {}
@@ -340,6 +358,10 @@
         return;
       }
 
+      const previousOrder = getOrderedVideos();
+      const previousIndexById = new Map();
+      previousOrder.forEach((v, idx) => previousIndexById.set(v.id, idx));
+
       let group = data.find(g => g.creator.toLowerCase() === creatorName.toLowerCase());
       if (!group) {
         group = { creator: creatorName, orderIndex: data.length, videos: [] };
@@ -352,15 +374,30 @@
       creatorEl.value = "";
       durationEl.value = "";
       saveData();
+
+      const newOrder = getOrderedVideos();
+      const nextHighlighted = new Set([newVidId]);
+      newOrder.forEach((v, newIdx) => {
+        const oldIdx = previousIndexById.get(v.id);
+        if (oldIdx !== undefined && oldIdx !== newIdx) {
+          nextHighlighted.add(v.id);
+        }
+      });
+      highlightedIds = nextHighlighted;
+
       renderAll();
 
-      const ordered = getOrderedVideos();
-      const rank = ordered.findIndex(v => v.id === newVidId) + 1;
-      showMsg(`Ajouté : ${group.creator} (${formatSec(sec)}) → position n° ${rank}.`, "ok");
+      const rank = newOrder.findIndex(v => v.id === newVidId) + 1;
+      const movedCount = Math.max(0, highlightedIds.size - 1);
+      showMsg(
+        `Ajouté : ${group.creator} (${formatSec(sec)}) → n° ${rank} (${movedCount} autre${movedCount > 1 ? "s" : ""} vidéo${movedCount > 1 ? "s" : ""} déplacée${movedCount > 1 ? "s" : ""}).`,
+        "ok"
+      );
     }
 
     function markSeen(vidId) {
       clearMsg();
+      highlightedIds.delete(vidId);
       for (const g of data) {
         g.videos = g.videos.filter(v => v.id !== vidId);
       }
@@ -432,8 +469,9 @@
         orderContainer.appendChild(li);
       } else {
         ordered.forEach((v, idx) => {
+          const isHighlighted = highlightedIds.has(v.id);
           const li = document.createElement("li");
-          li.className = "row";
+          li.className = "row" + (isHighlighted ? " moved" : "");
 
           const num = document.createElement("span");
           num.className = "num" + (idx === 0 ? " first" : "");
@@ -443,6 +481,12 @@
           meta.className = "meta";
           const strong = document.createElement("strong");
           strong.textContent = `${v.creator} — ${v.label}`;
+          if (isHighlighted) {
+            const tag = document.createElement("span");
+            tag.className = "moved-tag";
+            tag.textContent = "Bougé";
+            strong.appendChild(tag);
+          }
           const small = document.createElement("small");
           small.textContent = `${v.remaining} vidéo${v.remaining > 1 ? "s" : ""} chez ce YouTubeur à ce tour`;
           meta.appendChild(strong);

@@ -78,6 +78,11 @@
       border: 1px solid #ef4444;
       color: #fecaca;
     }
+    .empty {
+      color: #9ca3af;
+      font-size: 0.9rem;
+      margin: 6px 0 0;
+    }
     .cols {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -217,21 +222,6 @@
   </div>
 
   <script>
-    const START_DATA = [
-      { creator: "Clara lle", durations: ["28:53", "42:44", "53:30"] },
-      { creator: "Tamburini’s", durations: ["37:49", "58:28", "55:10"] },
-      { creator: "Tanguy et Noémie vlog", durations: ["42:29", "31:32", "51:12"] },
-      { creator: "Lolanannas", durations: ["51:05", "58:45", "1:01:44"] },
-      { creator: "Emma grst", durations: ["12:13", "07:39"] },
-      { creator: "Marine LB", durations: ["25:55", "28:48"] },
-      { creator: "Juste Zoé", durations: ["30:24", "27:45"] },
-      { creator: "Garance trl", durations: ["32:29", "49:47"] },
-      { creator: "L’atelier de Roxane", durations: ["32:39", "25:01"] },
-      { creator: "nycyla", durations: ["1:27:23", "1:06:38"] },
-      { creator: "Aurélie et Morgan malau", durations: ["18:35"] },
-      { creator: "Laura Malau", durations: ["35:25"] }
-    ];
-
     let data = [];
     let nextId = 1;
 
@@ -267,15 +257,8 @@
     }
 
     function initData() {
+      data = [];
       nextId = 1;
-      data = START_DATA.map((item, idx) => ({
-        creator: item.creator,
-        orderIndex: idx,
-        videos: item.durations.map(d => {
-          const sec = parseDuration(d) || 0;
-          return { id: nextId++, sec: sec, label: formatSec(sec) };
-        })
-      }));
     }
 
     function getOrderedVideos() {
@@ -369,76 +352,92 @@
 
       const leftContainer = document.getElementById("leftList");
       leftContainer.innerHTML = "";
-      const sortedCreators = [...data].sort(
-        (a, b) => b.videos.length - a.videos.length || a.orderIndex - b.orderIndex
-      );
+      if (data.length === 0) {
+        const p = document.createElement("p");
+        p.className = "empty";
+        p.textContent = "Aucune vidéo enregistrée pour le moment.";
+        leftContainer.appendChild(p);
+      } else {
+        const sortedCreators = [...data].sort(
+          (a, b) => b.videos.length - a.videos.length || a.orderIndex - b.orderIndex
+        );
 
-      sortedCreators.forEach(g => {
-        const item = document.createElement("div");
-        item.className = "creator-item";
+        sortedCreators.forEach(g => {
+          const item = document.createElement("div");
+          item.className = "creator-item";
 
-        const top = document.createElement("div");
-        top.className = "creator-top";
-        const nameSpan = document.createElement("span");
-        nameSpan.textContent = g.creator;
-        const countSpan = document.createElement("small");
-        countSpan.style.color = "#9ca3af";
-        countSpan.textContent = `${g.videos.length} vidéo${g.videos.length > 1 ? "s" : ""}`;
-        top.appendChild(nameSpan);
-        top.appendChild(countSpan);
+          const top = document.createElement("div");
+          top.className = "creator-top";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = g.creator;
+          const countSpan = document.createElement("small");
+          countSpan.style.color = "#9ca3af";
+          countSpan.textContent = `${g.videos.length} vidéo${g.videos.length > 1 ? "s" : ""}`;
+          top.appendChild(nameSpan);
+          top.appendChild(countSpan);
 
-        const chips = document.createElement("div");
-        chips.className = "chips";
-        g.videos.forEach(v => {
-          const chip = document.createElement("span");
-          chip.className = "chip";
-          chip.textContent = v.label;
-          chips.appendChild(chip);
+          const chips = document.createElement("div");
+          chips.className = "chips";
+          g.videos.forEach(v => {
+            const chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = v.label;
+            chips.appendChild(chip);
+          });
+
+          item.appendChild(top);
+          item.appendChild(chips);
+          leftContainer.appendChild(item);
         });
-
-        item.appendChild(top);
-        item.appendChild(chips);
-        leftContainer.appendChild(item);
-      });
+      }
 
       const orderContainer = document.getElementById("orderList");
       orderContainer.innerHTML = "";
-
-      ordered.forEach((v, idx) => {
+      if (ordered.length === 0) {
         const li = document.createElement("li");
-        li.className = "row";
-
-        const num = document.createElement("span");
-        num.className = "num" + (idx === 0 ? " first" : "");
-        num.textContent = idx + 1;
-
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        const strong = document.createElement("strong");
-        strong.textContent = `${v.creator} — ${v.label}`;
-        const small = document.createElement("small");
-        small.textContent = `${v.remaining} en attente à ce tour`;
-        meta.appendChild(strong);
-        meta.appendChild(small);
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "seen-btn";
-        btn.textContent = "Vu";
-        btn.addEventListener("click", () => markSeen(v.id));
-
-        li.appendChild(num);
-        li.appendChild(meta);
-        li.appendChild(btn);
+        li.className = "empty";
+        li.textContent = "La liste ordonnée est vide.";
         orderContainer.appendChild(li);
-      });
+      } else {
+        ordered.forEach((v, idx) => {
+          const li = document.createElement("li");
+          li.className = "row";
+
+          const num = document.createElement("span");
+          num.className = "num" + (idx === 0 ? " first" : "");
+          num.textContent = idx + 1;
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const strong = document.createElement("strong");
+          strong.textContent = `${v.creator} — ${v.label}`;
+          const small = document.createElement("small");
+          small.textContent = `${v.remaining} en attente à ce tour`;
+          meta.appendChild(strong);
+          meta.appendChild(small);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "seen-btn";
+          btn.textContent = "Vu";
+          btn.addEventListener("click", () => markSeen(v.id));
+
+          li.appendChild(num);
+          li.appendChild(meta);
+          li.appendChild(btn);
+          orderContainer.appendChild(li);
+        });
+      }
     }
 
     document.getElementById("addBtn").addEventListener("click", addNewVideo);
     document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("creatorInput").value = "";
+      document.getElementById("durationInput").value = "";
       clearMsg();
       initData();
       renderAll();
+      showMsg("Tout a été remis à zéro.", "ok");
     });
     document.getElementById("modeSelect").addEventListener("change", renderAll);
 
